@@ -44,7 +44,7 @@ jobs:
 
       - name: Verify API key availability
         run: |
-          if [ -n "$ANTHROPIC_API_KEY" ]; then
+          if [ -n "$API" ]; then
             echo "SUCCESS: API key is available"
           else
             echo "FAILED: API key is missing"
