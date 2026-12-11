@@ -1,3 +1,4 @@
+
 name: LLM Eval CI/CD Pipeline
 
 on:
@@ -6,7 +7,7 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    - cron: '0 2 * * *'  # Nightly benchmark at 2 AM UTC
+    - cron: '0 2 * * *'
 
 env:
   PYTHON_VERSION: "3.12"
@@ -45,15 +46,29 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+
       - name: Install
         run: pip install -r requirements.txt
+
+      - name: Verify API key availability
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.API }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "SUCCESS: API key is available"
+          else
+            echo "FAILED: API key is missing"
+            exit 1
+          fi
+
       - name: Run calibration
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.API }}
         run: python run_eval.py --calibrate
         continue-on-error: true
 
@@ -64,16 +79,31 @@ jobs:
     if: github.event_name == 'schedule'
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+
       - name: Install
         run: pip install -r requirements.txt
+
+      - name: Verify API key availability
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.API }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "SUCCESS: API key is available"
+          else
+            echo "FAILED: API key is missing"
+            exit 1
+          fi
+
       - name: Run adversarial suite
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.API }}
         run: python run_eval.py --suite adversarial --n 5
+
       - name: Upload results
         uses: actions/upload-artifact@v4
         with:
@@ -89,17 +119,21 @@ jobs:
     if: github.event_name == 'schedule'
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+
       - name: Install
         run: pip install -r requirements.txt
+
       - name: Download results
         uses: actions/download-artifact@v4
         with:
           name: nightly-results-${{ github.run_number }}
           path: data/
+
       - name: Check for regressions
         run: |
           python -c "
@@ -131,11 +165,11 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - uses: actions/checkout@v4
+
       - uses: docker/setup-buildx-action@v3
+
       - name: Build Docker image
         run: |
           docker build -f infra/docker/Dockerfile -t llm-eval:${{ github.sha }} .
           docker tag llm-eval:${{ github.sha }} llm-eval:latest
           echo "Docker image built: llm-eval:latest"
-        # Push to registry: add docker/login-action and docker/build-push-action steps
-        # when you have a registry configured
