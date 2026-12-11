@@ -1,3 +1,4 @@
+
 name: LLM Eval CI/CD Pipeline
 
 on:
@@ -6,7 +7,7 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    - cron: '0 2 * * *'  # Nightly 2 AM UTC
+    - cron: '0 2 * * *'
 
 jobs:
   test:
@@ -14,7 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
+        with:
+          python-version: '3.12'
       - name: Install dependencies
         run: pip install -r requirements.txt pytest pytest-asyncio
       - name: Run test suite
@@ -22,7 +24,9 @@ jobs:
       - name: Upload test results
         uses: actions/upload-artifact@v4
         if: always()
-        with: { name: test-results, path: test-results.xml }
+        with:
+          name: test-results
+          path: test-results.xml
 
   benchmark_regression:
     runs-on: ubuntu-latest
@@ -33,15 +37,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -r requirements.txt
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Verify API key availability
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "SUCCESS: API key is available"
+          else
+            echo "FAILED: API key is missing"
+            exit 1
+          fi
+
       - name: Run nightly benchmark suite
         run: python run_eval.py --suite full --n 3
+
       - name: Check for regressions
         run: python scripts/check_regression.py
+
       - name: Upload results
         uses: actions/upload-artifact@v4
-        with: { name: benchmark-results, path: data/ }
+        with:
+          name: benchmark-results
+          path: data/
 
   build_docker:
     runs-on: ubuntu-latest
